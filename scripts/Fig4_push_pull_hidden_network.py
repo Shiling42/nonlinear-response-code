@@ -315,10 +315,10 @@ AXIS = 2.5 * SCALE * PT2BP       # math axis -> centre line of the harpoon pair
 CAPH = 6.83 * SCALE * PT2BP      # cap height of cmmi10 'S'
 
 
-# Coupled ATP <-> ADP arc on the kinase step, and P_i release from the hidden network.
+# Coupled ATP <-> ADP arc on the kinase step.
 # Every line in panel (a) is a vector stroke of the same width LW: the two reaction harpoons (redrawn as strokes at the
 # exact position of the \xrightleftharpoons glyphs, so that they and the arc look equally thick in every PDF viewer),
-# the ATP <-> ADP arc, the P_i arrow and the j_ATP arrow (red).
+# the ATP <-> ADP arc and the j_ATP arrow (red).
 LW = 0.40                        # common stroke width (bp)
 TOP_Y, BOT_Y = 147.81, 146.13    # centre lines of the forward / backward harpoon
 TOP_X = (26.26, 83.20)           # forward harpoon: tail x, tip x
@@ -330,23 +330,6 @@ LAB_DN = (43.80, 136.90)         # baseline origin of w_-[K] (bp)
 LABEL_RAISE = 2.6
 CPL_R = 26.0                     # radius of the arc (bp)
 THETA_UP = 55.0                  # half opening angle of the arc (deg)
-PI_END = np.array([55.6, 74.4])  # tip of the P_i arrow, inside the loop below j_ATP
-PI_START = np.array([62.6, 61.2])  # start, inside the grey cloud in the empty area right of the loop's bottom
-PI_WAVE = ((0.30, 1.25), (0.60, -0.70))   # two uneven bends: (fraction along the arrow, sideways offset in bp)
-
-
-def assert_in_cloud(p, pts, edges, d_edge=2.6, d_node=4.6):
-    """the P_i arrow must start inside the grey band (the cloud), not in the loop, away from network edges and nodes."""
-    def seg_dist(a, b):
-        ab = b - a
-        t = np.clip(np.dot(p - a, ab) / np.dot(ab, ab), 0, 1)
-        return np.linalg.norm(p - (a + t * ab))
-    X = 57.0 + (p[0] - CX_NEW) / SX                        # back to construction coordinates
-    Y = Y_ANCH - (Y_ANCH - p[1]) / KY
-    rad = np.hypot(X - RING_C[0], Y - RING_C[1])
-    assert RING_r + 1.5 < rad < RING_R - 1.5, "P_i start not inside the band"
-    assert min(seg_dist(pts[i], pts[j]) for i, j in edges) >= d_edge, "P_i start too close to an edge"
-    assert np.min(np.linalg.norm(pts - p, axis=1)) >= d_node, "P_i start too close to a node"
 
 
 def tikz(base_pdf):
@@ -371,20 +354,6 @@ def tikz(base_pdf):
     lab = r"\node[anchor=%s,inner sep=0] at (%.3f,%.3f) {\scalebox{\sch}{$\scriptstyle\mathrm{%s}$}};"
     L.append(lab % ("east", u0[0] - 1.4, u0[1] + 1.2, "ATP"))
     L.append(lab % ("west", u1[0] + 1.4, u1[1] + 1.2, "ADP"))
-    # P_i release: a slightly wavy arrow (two uneven bends) from inside the grey cloud into the loop
-    pts, edges, _, _ = band_graph()
-    edges = sorted(set(edges) | {(13, 20)})
-    P = T(pts)
-    q = PI_START
-    assert_in_cloud(q, P, edges)
-    u = (PI_END - q) / np.linalg.norm(PI_END - q)
-    nrm = np.array([-u[1], u[0]])
-    Lq = np.linalg.norm(PI_END - q)
-    way = [q] + [q + f * Lq * u + off * nrm for f, off in PI_WAVE] + [q + 0.84 * Lq * u, PI_END]
-    L.append(r"\draw[line width=%.2fbp,-%s] plot[smooth,tension=0.7] coordinates {%s};"
-             % (LW, TIP, " ".join("(%.3f,%.3f)" % tuple(w) for w in way)))
-    L.append(r"\node[anchor=south,inner sep=0] at (%.3f,%.3f) {\scalebox{\sch}{$\scriptstyle\mathrm{P_i}$}};"
-             % (PI_END[0], PI_END[1] + 0.9))
     r, th0, th1 = ARC_R, 120.0, -180.0                 # clockwise: S -> S* -> hidden -> S
     L.append(r"\draw[jred,line width=%.2fbp,-%s] "
              r"(%.3f,%.3f) arc[start angle=%.1f,end angle=%.1f,radius=%.2f];"
